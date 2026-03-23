@@ -1,11 +1,12 @@
 [project]
-name = "pydantic-torch-uv-consumer"
+name = "AttentionResidualsViT"
 version = "0.1.0"
-description = "Minimal uv consumer for pydantic-torch"
+description = "Minimal AttentionResiduals ViT by pydantic-torch"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "pydantic-torch @ git+https://github.com/qinhy/pydantic-torch.git",
+  "torchvision>=0.25.0",
 ]
 
 [build-system]
