@@ -1,0 +1,16 @@
+[project]
+name = "pydantic-torch-uv-consumer"
+version = "0.1.0"
+description = "Minimal uv consumer for pydantic-torch"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic-torch @ git+https://github.com/qinhy/pydantic-torch.git",
+]
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+package = false
