@@ -11,7 +11,7 @@ from vit import VisionTransformer
 def vit_nano_mnist(
     num_classes: int = 10,
     device: str = "cpu",
-    residual_mode: str = "standard",
+    residual_mode: str = "off",
 ) -> VisionTransformer:
     # 28x28 with patch 7 => 4x4 = 16 patches.
     return VisionTransformer(
@@ -43,7 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="auto", choices=("auto", "cpu", "cuda", "mps"))
-    parser.add_argument("--residual-mode", type=str, default="attn", choices=("standard", "attn"))
+    parser.add_argument("--residual-mode", type=str, default="full_attn", choices=("off", "full_attn"))
     parser.add_argument("--log-interval", type=int, default=100)
     parser.add_argument("--save-path", type=Path, default=Path("mnist_vit_nano.pt"))
     parser.add_argument("--no-download", action="store_true", help="Fail instead of downloading MNIST.")

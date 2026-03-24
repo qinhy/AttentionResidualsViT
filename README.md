@@ -27,7 +27,7 @@ In this implementation, `AttentionResidual`:
 - applies a softmax over depth
 - returns the weighted sum
 
-That logic lives in `vit.py` and is used when `residual_mode="attn"`.
+That logic lives in `vit.py` and is used when `residual_mode="full_attn"`.
 
 ## Repository Layout
 
@@ -62,16 +62,16 @@ pip install -e .
 
 ## Training
 
-Train the nano ViT on MNIST with standard residual connections:
+Train the nano ViT on MNIST with no residual connections:
 
 ```bash
-python train_mnist.py --residual-mode standard
+python train_mnist.py --residual-mode off
 ```
 
 Train with attention residuals:
 
 ```bash
-python train_mnist.py --residual-mode attn
+python train_mnist.py --residual-mode full_attn
 ```
 
 Useful arguments:
@@ -87,7 +87,7 @@ Useful arguments:
 Example:
 
 ```bash
-python train_mnist.py --residual-mode attn --device cuda --epochs 5
+python train_mnist.py --residual-mode full_attn --device cuda --epochs 5
 ```
 
 ## Model Variants In This Repo
@@ -115,16 +115,16 @@ Defined in `vit.py`, this is a base-style constructor for larger inputs:
 
 ## Observed MNIST Results
 
-On the runs below, attention residuals performed slightly better than standard residuals.
+On the runs below, attention residuals performed slightly better than no residuals.
 
 | Residual mode | Parameters | Final train acc | Final eval acc | Final eval loss |
 | --- | ---: | ---: | ---: | ---: |
-| `standard` | 36,746 | 94.14% | 94.97% | 0.1666 |
-| `attn` | 37,322 | 95.22% | 95.59% | 0.1522 |
+| `off` | 36,746 | 94.14% | 94.97% | 0.1666 |
+| `full_attn` | 37,322 | 95.22% | 95.59% | 0.1522 |
 
 Epoch-by-epoch evaluation accuracy from the recorded runs:
 
-| Epoch | `standard` | `attn` |
+| Epoch | `off` | `full_attn` |
 | --- | ---: | ---: |
 | 1 | 71.60% | 73.14% |
 | 2 | 88.43% | 91.14% |
@@ -133,7 +133,7 @@ Epoch-by-epoch evaluation accuracy from the recorded runs:
 | 5 | 94.97% | 95.59% |
 
 Interpretation:
-- `attn` improved validation accuracy by about `0.62` points in this single run
+- `full_attn` improved validation accuracy by about `0.62` points in this single run
 - the gain came with only `576` extra parameters
 - the improvement was consistent across all five epochs
 
@@ -146,12 +146,12 @@ Key components in `vit.py`:
 - `AttentionResidual`: learned softmax weighting across previous source states
 - `PatchEmbedNoConv`: patchify by reshape and linear projection, without convolution
 - `Attention`: multi-head self-attention via `scaled_dot_product_attention`
-- `SelfAttentionBlock`: standard transformer block, with optional attention-residual mode
+- `SelfAttentionBlock`: transformer block, with optional attention-residual mode
 - `VisionTransformer`: patch embedding, CLS token, positional embedding, transformer stack, normalization, and classifier head
 
 Residual modes:
-- `standard`: normal additive residual connections
-- `attn`: uses `AttentionResidual` before attention and MLP sublayers
+- `off`: normal additive residual connections
+- `full_attn`: uses `AttentionResidual` before attention and MLP sublayers
 
 ## Current Limitations
 
@@ -170,8 +170,8 @@ The training script:
 For cleaner comparisons between residual modes, use different checkpoint filenames:
 
 ```bash
-python train_mnist.py --residual-mode standard --save-path mnist_standard.pt
-python train_mnist.py --residual-mode attn --save-path mnist_attn.pt
+python train_mnist.py --residual-mode off --save-path mnist_off.pt
+python train_mnist.py --residual-mode full_attn --save-path mnist_full_attn.pt
 ```
 
 ## Why This Repo Is Useful

@@ -7,7 +7,7 @@ from pydantic import Field, field_validator
 from pydantic_torch.utils import scaled_dot_product_attention
 from pydantic_torch import nn
 
-ResidualMode = Literal["standard", "attn", "block_attn"]
+ResidualMode = Literal["off", "full_attn", "block_attn"]
 
 
 def _trunc_normal_(t: torch.Tensor, mean: float = 0.0, std: float = 0.02, a: float = -2.0, b: float = 2.0) -> torch.Tensor:
@@ -200,7 +200,7 @@ class SelfAttentionBlock(nn.Module):
     drop: float = Field(default=0.0, ge=0.0, le=1.0)
     attn_drop: float = Field(default=0.0, ge=0.0, le=1.0)
     drop_path: float = Field(default=0.0, ge=0.0, le=1.0)
-    residual_mode: Literal["standard", "attn"] = Field(default="standard")
+    residual_mode: Literal["off", "full_attn"] = Field(default="off")
 
     norm1: nn.LayerNorm = Field(default=None)
     norm2: nn.LayerNorm = Field(default=None)
@@ -245,7 +245,7 @@ class SelfAttentionBlock(nn.Module):
         )
         self.dp2 = nn.DropPath(drop_prob=self.drop_path)
 
-        if self.residual_mode == "attn":
+        if self.residual_mode == "full_attn":
             self.attn_residual = AttentionResidual(
                 dim=self.dim,
                 device=self.device,
@@ -258,8 +258,8 @@ class SelfAttentionBlock(nn.Module):
             )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.residual_mode != "standard":
-            raise RuntimeError("Use forward_attn_res for residual_mode='attn'.")
+        if self.residual_mode != "off":
+            raise RuntimeError("Use forward_attn_res for residual_mode='full_attn'.")
         x = x + self.dp1(self.attn(self.norm1(x)))
         x = x + self.dp2(self.mlp(self.norm2(x)))
         return x
@@ -268,8 +268,8 @@ class SelfAttentionBlock(nn.Module):
         self,
         residual_sources: List[torch.Tensor],
     ) -> tuple[torch.Tensor, List[torch.Tensor]]:
-        if self.residual_mode != "attn" or self.attn_residual is None or self.mlp_residual is None:
-            raise RuntimeError("forward_attn_res requires residual_mode='attn'.")
+        if self.residual_mode != "full_attn" or self.attn_residual is None or self.mlp_residual is None:
+            raise RuntimeError("forward_attn_res requires residual_mode='full_attn'.")
 
         # 1) PRE-ATTN aggregation over previous sources
         h_attn = self.attn_residual(residual_sources)
@@ -304,7 +304,7 @@ class VisionTransformer(nn.Module):
     drop_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     attn_drop_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     drop_path_rate: float = Field(default=0.0, ge=0.0, le=1.0)
-    residual_mode: ResidualMode = Field(default="standard")
+    residual_mode: ResidualMode = Field(default="off")
     # Number of AttnRes blocks for residual_mode='block_attn'.
     # This partitions the 2 * depth sublayers (attention + MLP) into roughly this many groups.
     attn_res_num_blocks: int = Field(default=0, ge=0)
@@ -370,7 +370,7 @@ class VisionTransformer(nn.Module):
         for index, block in enumerate(self.blocks):
             self.add_module(str(index), block)
 
-        if self.residual_mode != "standard":
+        if self.residual_mode != "off":
             self.output_residual = AttentionResidual(dim=self.embed_dim, device=self.device, dtype=self.dtype)
 
         self.norm = nn.LayerNorm(normalized_shape=self.embed_dim, device=self.device, dtype=self.dtype)
@@ -410,7 +410,7 @@ class VisionTransformer(nn.Module):
         x = x + self.pos_embed
         x = self.pos_drop(x)
 
-        if self.residual_mode == "standard":
+        if self.residual_mode == "off":
             for blk in self.blocks:
                 x = blk(x)
         else:
@@ -430,7 +430,7 @@ class VisionTransformer(nn.Module):
 def vit_base_patch16_224(
     num_classes: int = 1000,
     drop_path_rate: float = 0.1,
-    residual_mode: ResidualMode = "standard",
+    residual_mode: ResidualMode = "off",
     attn_res_num_blocks: int = 0,
 ) -> VisionTransformer:
     return VisionTransformer(
